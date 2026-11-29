@@ -4,6 +4,22 @@
 > [lixy1998/codian](https://github.com/lixy1998/codian); upstream is
 > [BCS1037/codian](https://github.com/BCS1037/codian).
 
+## 1.9.3 — 2026-11-29
+
+- **Opening the view no longer flashes the default provider's brand.** The header painted
+  `DEFAULT_CHAT_PROVIDER_ID` (Claude) the moment it was built, then repainted once the restored tab
+  resolved its real provider, so a CodeBuddy setup showed the Claude mark and Claude orange for a
+  frame before switching.
+  - The logo slot is now left empty and reserved in CSS. It is revealed once the active tab's
+    provider is known, gated on a `codian-brand-ready` class set in a `finally` block, so a failed
+    tab restore still shows the current provider instead of leaving the logo hidden.
+- **The first tab is built from real settings, not defaults.** `onload` schedules the settings load
+  without awaiting it and the view did not gate on it, so a workspace restore could build every tab
+  against default settings — provider and model resolved as Claude and the toolbar showed the wrong
+  model until something else happened to re-render it.
+  - The view now waits for `waitForSettingsReady()` before restoring tabs. A failed load degrades to
+    a warning and renders with defaults instead of leaving the view blank.
+
 ## 1.9.2 — 2026-11-25
 
 - **"Send now" no longer looks broken on providers that cannot be steered.** The delivery setting
