@@ -230,6 +230,29 @@
   display: none;
 }
 
+/* Insert-template entry at the leading edge of the input toolbar */
+.codian-template-insert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.codian-template-insert:hover {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+}
+
+.codian-template-insert svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* Composer queue status row (queued follow-up preview + steer action) */
 .codian-input-queue-row {
   display: none;

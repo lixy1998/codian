@@ -9,6 +9,7 @@ export interface ComposerSession {
   readonly focusTargetEl: HTMLElement;
   onDraftConsumed(): void;
   onConversationReset(): void;
+  insertText(text: string): void;
   destroy(): void;
 }
 

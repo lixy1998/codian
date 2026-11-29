@@ -66,6 +66,10 @@ export class LivePreviewInputBridge {
     this.composer.setReferences(references);
   }
 
+  insertText(text: string): void {
+    this.composer.insertAtCursor(text);
+  }
+
   destroy(): void {
     this.unregisterAccessibleTextbox();
     delete (this.sourceEl as EdgeRowNavigableElement).isCaretOnEdgeRow;

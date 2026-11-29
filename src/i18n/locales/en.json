@@ -33,6 +33,13 @@
       "invalid": "No supported files or folders found.",
       "removedUnavailable": "Removed unavailable context: {path}"
     },
+    "templates": {
+      "insert": "Insert template",
+      "pickerPlaceholder": "Choose a template to insert",
+      "folderMissing": "No template folder configured. Set one in Settings → Templates.",
+      "empty": "The template folder \"{folder}\" has no Markdown templates.",
+      "readFailed": "Could not read the template file."
+    },
     "providerRetry": "Claude API retrying (attempt {attempt}/{maxRetries}; reason: {reason}).",
     "providerWorkspaceInitializationTimeout": "Provider {provider} initialization timed out after {seconds}s. Retry tab switch.",
     "deletedConversationResetFailed": "Could not reset the deleted conversation. Unsent input was restored.",

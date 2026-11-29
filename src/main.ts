@@ -62,6 +62,7 @@ import { registerFileMenu } from './features/chat/fileMenu';
 import type { TabAttention } from './features/chat/state/types';
 import { SessionRuntimePool } from './features/chat/tabs/SessionRuntimePool';
 import { destroyTab } from './features/chat/tabs/Tab';
+import { insertTemplateFromVault } from './features/chat/templates/TemplateInsert';
 import { type InlineEditContext, InlineEditModal } from './features/inline-edit/ui/InlineEditModal';
 import { CodianSettingTab } from './features/settings/CodianSettings';
 import { t } from './i18n/i18n';
@@ -372,6 +373,22 @@ export default class CodianPlugin extends Plugin {
         name: 'Toggle chat placement (sidebar / main tab)',
         callback: async () => {
           await this.toggleViewPlacement();
+        },
+      });
+
+      this.addCommand({
+        id: 'insert-template',
+        name: 'Insert template into chat input',
+        callback: () => {
+          const tab = this.getView()?.getTabManager()?.getActiveTab() ?? null;
+          if (!tab) {
+            new Notice('Open a chat tab first.');
+            return;
+          }
+          void insertTemplateFromVault(this.app, {
+            composerSession: tab.dom.composerSession,
+            inputEl: tab.dom.inputEl,
+          });
         },
       });
 

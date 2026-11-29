@@ -33,6 +33,13 @@
       "invalid": "未找到支持的文件或文件夹。",
       "removedUnavailable": "已移除不可用上下文：{path}"
     },
+    "templates": {
+      "insert": "插入模板",
+      "pickerPlaceholder": "选择要插入的模板",
+      "folderMissing": "尚未设置模板文件夹。请到「设置 → 模板」里指定。",
+      "empty": "模板文件夹「{folder}」里没有 Markdown 模板。",
+      "readFailed": "读取模板文件失败。"
+    },
     "providerRetry": "Claude API 正在重试（第 {attempt}/{maxRetries} 次；原因：{reason}）。",
     "providerWorkspaceInitializationTimeout": "Provider {provider} 初始化在 {seconds} 秒后超时。请重试标签页切换。",
     "deletedConversationResetFailed": "无法重置已删除的会话。未发送内容已恢复。",

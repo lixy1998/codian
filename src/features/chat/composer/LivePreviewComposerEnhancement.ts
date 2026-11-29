@@ -31,6 +31,7 @@ export class LivePreviewComposerEnhancement implements ComposerEnhancement {
       focusTargetEl: hostEl,
       onDraftConsumed: () => bridge.syncFromSource(),
       onConversationReset: () => bridge.syncFromSource(),
+      insertText: (text: string) => bridge.insertText(text),
       destroy: () => {
         context.setReferenceSink(null);
         dropController.destroy();

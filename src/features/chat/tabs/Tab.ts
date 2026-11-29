@@ -1,4 +1,4 @@
-import { Component, Notice, Platform, TFile, TFolder } from 'obsidian';
+import { Component, Notice, Platform, setIcon, TFile, TFolder } from 'obsidian';
 
 import { getHiddenProviderCommandSet } from '../../../core/providers/commands/hiddenCommands';
 import { normalizeProviderCommandDiscoveryItems } from '../../../core/providers/commands/ProviderCommandDiscoveryResult';
@@ -47,6 +47,7 @@ import { BangBashService } from '../services/BangBashService';
 import { SubagentManager } from '../services/SubagentManager';
 import { ChatState } from '../state/ChatState';
 import type { TabAttention } from '../state/types';
+import { insertTemplateFromVault } from '../templates/TemplateInsert';
 import { BangBashModeManager as BangBashModeManagerClass } from '../ui/BangBashModeManager';
 import { ComposerContextTray } from '../ui/ComposerContextTray';
 import { FileContextManager } from '../ui/FileContext';
@@ -1080,6 +1081,19 @@ function initializeInputToolbar(
   const { dom } = tab;
 
   const inputToolbar = dom.inputWrapper.createDiv({ cls: 'codian-input-toolbar' });
+
+  // Insert-template entry. Placed first so it sits at the leading edge of the toolbar;
+  // resolved lazily so it always targets the composer session that is currently mounted.
+  const templateButtonEl = inputToolbar.createDiv({ cls: 'codian-template-insert' });
+  templateButtonEl.setAttribute('aria-label', t('chat.templates.insert'));
+  templateButtonEl.setAttribute('title', t('chat.templates.insert'));
+  setIcon(templateButtonEl, 'file-plus');
+  templateButtonEl.addEventListener('click', () => {
+    void insertTemplateFromVault(plugin.app, {
+      composerSession: tab.dom.composerSession,
+      inputEl: tab.dom.inputEl,
+    });
+  });
 
   // Blank-tab UI config wrapper that returns mixed model options
   const blankTabUIConfigProxy = (): ProviderChatUIConfig => {

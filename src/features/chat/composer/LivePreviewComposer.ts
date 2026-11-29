@@ -341,6 +341,18 @@ export class LivePreviewComposer {
     });
   }
 
+  /** Replaces the current selection with `text` and parks the caret after it. */
+  insertAtCursor(text: string): void {
+    if (!text) return;
+    const selection = this.view.state.selection.main;
+    this.view.dispatch({
+      changes: { from: selection.from, to: selection.to, insert: text },
+      selection: { anchor: selection.from + text.length },
+      scrollIntoView: true,
+    });
+    this.view.focus();
+  }
+
   setReferences(references: readonly VaultContextReference[]): void {
     this.references = references;
     this.view.dispatch({ effects: refreshDecorationsEffect.of() });
