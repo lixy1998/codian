@@ -306,8 +306,15 @@ export class CodianView extends ItemView {
     );
 
     this.wireEventHandlers();
-    await this.restoreOrCreateTabs();
-    this.syncProviderBrandColor();
+    try {
+      await this.restoreOrCreateTabs();
+    } finally {
+      // Resolve the brand once the active tab's provider is known, then reveal
+      // the logo. Until then `.codian-logo` stays masked by CSS, so a tab that
+      // restored as a different provider never flashes the default one.
+      this.syncProviderBrandColor();
+      this.viewContainerEl?.addClass('codian-brand-ready');
+    }
     this.attachNavRowContentToInputFooter();
     this.updateInputLocation();
     this.updateTabBarVisibility();
@@ -366,8 +373,11 @@ export class CodianView extends ItemView {
   private buildHeader(header: HTMLElement): void {
     const titleEl = header.createDiv({ cls: 'codian-title' });
 
+    // Deliberately left empty here. Painting DEFAULT_CHAT_PROVIDER_ID at this
+    // point shows the wrong brand for as long as the tab state takes to load,
+    // then flips to the real provider. The logo is revealed by
+    // syncProviderBrandColor() once the active tab is known.
     this.logoEl = titleEl.createSpan({ cls: 'codian-logo' });
-    this.syncHeaderLogo(DEFAULT_CHAT_PROVIDER_ID);
 
     titleEl.createEl('h4', { text: 'Codian', cls: 'codian-title-text' });
   }

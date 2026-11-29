@@ -26,5 +26,19 @@
 .codian-logo {
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  /* Reserve the slot before any SVG exists, so the title does not shift when
+     the provider icon is painted. Matches the 18px icon drawn in JS. */
+  width: 18px;
+  height: 18px;
   color: var(--codian-brand);
+  transition: opacity 120ms ease;
+}
+
+/* The active provider is unknown until the restored tab is ready. Keep the slot
+   reserved but invisible instead of showing DEFAULT_CHAT_PROVIDER_ID's mark and
+   flipping to the real one a frame later. */
+.codian-container:not(.codian-brand-ready) .codian-logo {
+  opacity: 0;
 }
