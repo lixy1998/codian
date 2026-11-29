@@ -4,6 +4,20 @@
 > [lixy1998/codian](https://github.com/lixy1998/codian); upstream is
 > [BCS1037/codian](https://github.com/BCS1037/codian).
 
+## 1.9.4 — 2026-11-29
+
+- **Moving the view between the main area and a sidebar no longer duplicates the composer.** A
+  cross-area move rebuilds the view: the old one detaches its running tabs and the new one reclaims
+  them, and the reclaim path revealed every tab's content unconditionally. `switchToTab` only
+  deactivates the tab it is leaving, and a restore starts without one, so nothing hid the others —
+  all restored tabs rendered at once, each with its own composer, while the active tab's composer
+  was separately lifted into the shared footer. With several tabs this showed two input boxes with
+  the tab bar between them.
+  - Reclaimed tabs stay collapsed while a restore is in flight, and a convergence pass hides
+    everything except the active tab once it finishes.
+- **A failed tab restore no longer leaves the view without its footer.** The tab bar and composer
+  are mounted in a `finally` block, so an exception during restore cannot take them down with it.
+
 ## 1.9.3 — 2026-11-29
 
 - **Opening the view no longer flashes the default provider's brand.** The header painted
