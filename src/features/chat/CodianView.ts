@@ -331,16 +331,20 @@ export class CodianView extends ItemView {
 
     try {
       await this.restoreOrCreateTabs();
+    } catch (error) {
+      // A failed restore must not take the footer down with it: the view would
+      // show a header and a blank tab with no tab bar and no composer at all.
+      console.error('[Codian] tab restore failed', error);
     } finally {
       // Resolve the brand once the active tab's provider is known, then reveal
       // the logo. Until then `.codian-logo` stays masked by CSS, so a tab that
       // restored as a different provider never flashes the default one.
       this.syncProviderBrandColor();
       this.viewContainerEl?.addClass('codian-brand-ready');
+      this.attachNavRowContentToInputFooter();
+      this.updateInputLocation();
+      this.updateTabBarVisibility();
     }
-    this.attachNavRowContentToInputFooter();
-    this.updateInputLocation();
-    this.updateTabBarVisibility();
   }
 
   async onClose() {
