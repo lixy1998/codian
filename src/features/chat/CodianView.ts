@@ -207,6 +207,20 @@ export class CodianView extends ItemView {
     }
   }
 
+  /**
+   * Waits for the deferred settings load so the first tab resolves its provider
+   * and model from real settings instead of defaults. A failed load must not
+   * leave the view blank, so the error is downgraded to a warning and rendering
+   * continues with whatever settings are available.
+   */
+  private async waitForSettingsOrFallBack(): Promise<void> {
+    try {
+      await this.plugin.waitForSettingsReady();
+    } catch (error) {
+      console.warn('[Codian] settings unavailable, rendering with defaults', error);
+    }
+  }
+
   async onOpen() {
     const span = StartupProfiler.start('view-open');
     try {
@@ -306,6 +320,15 @@ export class CodianView extends ItemView {
     );
 
     this.wireEventHandlers();
+
+    // Tabs read their provider and model from settings, and `onload` schedules
+    // the settings load without awaiting it. On a workspace restore this view
+    // can therefore open first, in which case every tab resolves against
+    // defaults (Claude) and the toolbar shows the wrong model until something
+    // else happens to re-render it. Gate here so the first tab is built from
+    // the real settings.
+    await this.waitForSettingsOrFallBack();
+
     try {
       await this.restoreOrCreateTabs();
     } finally {

@@ -919,3 +919,28 @@ describe('CodianView Escape handling', () => {
     expect(result).toBeUndefined();
   });
 });
+
+describe('CodianView settings gate', () => {
+  it('waits for the deferred settings load before building the first tab', async () => {
+    const view = Object.create(CodianView.prototype) as any;
+    const waitForSettingsReady = jest.fn().mockResolvedValue(undefined);
+    view.plugin = { waitForSettingsReady };
+
+    await view.waitForSettingsOrFallBack();
+
+    expect(waitForSettingsReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders with defaults instead of failing when the settings load rejects', async () => {
+    const view = Object.create(CodianView.prototype) as any;
+    view.plugin = {
+      waitForSettingsReady: jest.fn().mockRejectedValue(new Error('settings load failed')),
+    };
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await expect(view.waitForSettingsOrFallBack()).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalled();
+
+    warn.mockRestore();
+  });
+});

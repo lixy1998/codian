@@ -38,6 +38,13 @@ export interface FeatureHost {
   readonly storage: SharedAppStorage;
   readonly sessionRuntimePool?: SessionRuntimePool;
 
+  /**
+   * Resolves once settings have been loaded from disk. `onload` deliberately
+   * does not await that load, so any surface that renders from `settings`
+   * must gate on this first or it renders defaults.
+   */
+  waitForSettingsReady(): Promise<void>;
+
   getCommittedSettings(): Readonly<CodianSettings>;
 
   mutateSettings(
