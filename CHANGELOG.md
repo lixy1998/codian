@@ -4,6 +4,20 @@
 > [lixy1998/codian](https://github.com/lixy1998/codian); upstream is
 > [BCS1037/codian](https://github.com/BCS1037/codian).
 
+## 1.9.5 — 2026-11-29
+
+- **The composer can insert templates from the vault.** The core Templates plugin (and Templater)
+  register `editorCallback` commands, so their "Insert template" entry does nothing in the chat
+  input box: the composer is a standalone CodeMirror 6 instance bridged to a hidden textarea, well
+  outside Obsidian's editor surface. Codian now carries its own entry.
+  - A `file-plus` icon at the leading edge of the input toolbar, plus a command
+    (`Insert template into chat input`), open a fuzzy picker over the folder configured in
+    `.obsidian/templates.json`.
+  - `{{title}}`, `{{date}}`, `{{time}}`, and the explicit `{{date:FMT}}` / `{{time:FMT}}` forms are
+    expanded with the configured date format; the text lands at the caret, replacing any selection.
+  - Insertion goes through a new `ComposerSession.insertText()` path, with a hidden-textarea
+    fallback when the live-preview composer is disabled.
+
 ## 1.9.4 — 2026-11-29
 
 - **Moving the view between the main area and a sidebar no longer duplicates the composer.** A
