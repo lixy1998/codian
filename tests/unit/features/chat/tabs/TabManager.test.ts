@@ -1339,6 +1339,67 @@ describe('TabManager - Persistence', () => {
       expect(mockDestroyTab).not.toHaveBeenCalled();
     });
 
+    it('keeps a reclaimed tab collapsed while a restore is in progress', async () => {
+      const manager = createManager();
+      const tab = createMockTabData({ id: 'detached-mid-restore', conversationId: 'conv-mid' });
+      (manager as any).isRestoringState = true;
+
+      await (manager as any).attachDetachedSession(tab, false);
+
+      // Appending during a restore must not reveal the content: the tab is not
+      // active yet, and restoreState activates exactly one tab at the end.
+      expect(tab.dom.contentEl.hasClass('codian-hidden')).toBe(true);
+      expect(mockActivateTab).not.toHaveBeenCalled();
+    });
+
+    it('hides reclaimed detached tabs so only the active one is visible after a restore', async () => {
+      const sessionRuntimePool = new SessionRuntimePool(mockDestroyTab);
+      const plugin = createMockPlugin({ sessionRuntimePool });
+      const tabs = [
+        createMockTabData({
+          id: 'detached-a',
+          conversationId: 'conversation-a',
+          state: { isStreaming: true },
+        }),
+        createMockTabData({
+          id: 'detached-b',
+          conversationId: 'conversation-b',
+          state: { isStreaming: true },
+        }),
+      ];
+      for (const tab of tabs) {
+        tab.session.activeTurn = new Promise<void>(() => {});
+      }
+
+      let index = 0;
+      const sourceManager = createManager({ plugin, tabFactory: () => tabs[index++] });
+      await sourceManager.createTab();
+      await sourceManager.createTab();
+      await sourceManager.detachRunningSessions();
+
+      expect(sessionRuntimePool.size).toBe(2);
+
+      const restoreManager = createManager({
+        plugin,
+        tabFactory: () => createMockTabData({ id: 'rebuilt-detached' }),
+      });
+      await restoreManager.restoreState({
+        openTabs: tabs.map(tab => ({ tabId: tab.id, conversationId: tab.conversationId })),
+        activeTabId: 'detached-b',
+      });
+
+      // The view was rebuilt in another placement, so every tab came back through
+      // attachDetachedSession. Only the restored active tab may be on screen.
+      // The view was rebuilt in another placement, so both tabs came back through
+      // attachDetachedSession. Reclaiming them must not leave the inactive one
+      // visible: only the tab switchToTab activated may be on screen.
+      expect(restoreManager.getActiveTab()?.id).toBe('detached-b');
+      expect(mockActivateTab).toHaveBeenCalledTimes(1);
+      expect((mockActivateTab.mock.calls[0][0] as any).id).toBe('detached-b');
+      expect(tabs[0].dom.contentEl.hasClass('codian-hidden')).toBe(true);
+      expect(tabs[0].dom.contentEl.hasClass('codian-hidden')).toBe(true);
+    });
+
     it('should restore tabs from persisted state', async () => {
       const persistedState: PersistedTabManagerState = {
         openTabs: [

@@ -844,7 +844,17 @@ export class TabManager implements TabManagerInterface {
       tab.session.id = generateTabId();
     }
 
-    tab.dom.contentEl.removeClass('codian-hidden');
+    // A restore appends every detached tab before any of them is activated, and
+    // the final switchToTab only deactivates the tab it is leaving — there is no
+    // previous tab during a restore. Revealing the content here would therefore
+    // leave every restored tab visible at once (multiple composers on screen,
+    // each with its own input box). Keep it collapsed and let the switch at the
+    // end of restoreState decide which tab shows.
+    if (this.isRestoringState) {
+      tab.dom.contentEl.addClass('codian-hidden');
+    } else {
+      tab.dom.contentEl.removeClass('codian-hidden');
+    }
     this.containerEl.appendChild(tab.dom.contentEl);
     this.bindTabToManager(tab);
     tab.controllers.selectionController?.setFocusScopeEls([
@@ -1125,6 +1135,15 @@ export class TabManager implements TabManagerInterface {
         await this.switchToTab(targetTabId);
       } catch {
         // Ignore switch errors
+      }
+    }
+
+    // Convergence pass: switchToTab only deactivates the tab it came from, and a
+    // restore starts without one, so a reclaimed detached tab could still be
+    // showing its content. Exactly one tab may be visible once the restore ends.
+    for (const tab of this.tabs.values()) {
+      if (tab.id !== this.activeTabId) {
+        tab.dom.contentEl.addClass('codian-hidden');
       }
     }
 
