@@ -231,6 +231,43 @@ export class ConversationRepository {
     return this.ensureHydrated(id);
   }
 
+  /**
+   * Asks the provider history service to pull in turns written outside this client (for example
+   * by a CodeBuddy in-session scheduled task) for a conversation that is already loaded.
+   * Returns true only when the conversation's messages changed.
+   */
+  async refreshFromProvider(id: string): Promise<boolean> {
+    const conversation = this.getSync(id);
+    if (!conversation) {
+      return false;
+    }
+    const historyService = ProviderRegistry.getConversationHistoryService(conversation.providerId);
+    if (!historyService.refreshConversationHistory) {
+      return false;
+    }
+
+    const pendingHydration = this.hydrationPromises.get(id);
+    if (pendingHydration) {
+      await pendingHydration.catch(() => null);
+    }
+    const current = this.getSync(id);
+    if (!current || current !== conversation || current.messages.length === 0) {
+      return false;
+    }
+
+    const vaultPath = this.deps.getVaultPath();
+    try {
+      const changed = await historyService.refreshConversationHistory(
+        current,
+        vaultPath,
+        this.getHistoryPathContext(current.providerId, vaultPath),
+      );
+      return changed && this.getSync(id) === current;
+    } catch {
+      return false;
+    }
+  }
+
   getCachedConversation(id: string): Conversation | null {
     return this.getSync(id);
   }

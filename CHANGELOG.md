@@ -4,6 +4,20 @@
 > [lixy1998/codian](https://github.com/lixy1998/codian); upstream is
 > [BCS1037/codian](https://github.com/BCS1037/codian).
 
+## 1.9.7 — 2026-12-23
+
+- **Turns a provider writes into a loaded conversation now show up without reopening it.** A
+  CodeBuddy in-session scheduled task (`CronCreate`) wakes the native CLI, which appends its user
+  prompt and answer to the same `~/.codebuddy/projects/.../<sessionId>.jsonl` transcript — Codian
+  had hydrated that file once on first open and never read it again, and its ACP updates were
+  dropped because no turn of its own was streaming.
+  - `CodebuddyConversationHistoryService` can re-read a transcript (`refreshConversationHistory`),
+    checks `mtime`/`size` before parsing, and appends only turns after the last known user
+    message; the externally owned tail is rewritten while a long run keeps writing its answer.
+  - An idle, visible tab asks for a refresh every 4 s (and immediately when activated). The
+    refresh is skipped while a turn is streaming and leaves the ACP session id untouched, so the
+    conversation continues normally.
+
 ## 1.9.5 — 2026-11-29
 
 - **The composer can insert templates from the vault.** The core Templates plugin (and Templater)

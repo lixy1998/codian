@@ -72,6 +72,8 @@ export interface FeatureHost {
   updateConversation(id: string, updates: Partial<Conversation>): Promise<void>;
   setConversationAttention(id: string, attention: TabAttention): void;
   getConversationById(id: string): Promise<Conversation | null>;
+  /** Re-reads provider-appended turns for an already loaded conversation; true when changed. */
+  refreshConversationFromProvider?(id: string): Promise<boolean>;
   getCachedConversation(id: string): Conversation | null;
   getConversationSync(id: string): Conversation | null;
   getConversationList(): ConversationMeta[];

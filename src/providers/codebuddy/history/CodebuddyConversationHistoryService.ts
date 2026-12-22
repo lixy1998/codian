@@ -41,6 +41,23 @@ function readSessionChain(conversation: Conversation): string[] {
   return chain.filter((id): id is string => typeof id === 'string' && id.length > 0);
 }
 
+/**
+ * Transcript files for a conversation, oldest first: chained sessions (when the CLI could not
+ * resume and started fresh) then the current one. An id that has no file yet is skipped.
+ */
+function collectTranscriptFiles(conversation: Conversation): string[] {
+  const sessionId = conversation.sessionId;
+  if (!sessionId) return [];
+  const files: string[] = [];
+  for (const id of readSessionChain(conversation)) {
+    const piece = findSessionFile(id);
+    if (piece) files.push(piece);
+  }
+  const latest = findSessionFile(sessionId);
+  if (latest && !files.includes(latest)) files.push(latest);
+  return files;
+}
+
 function blockText(value: unknown): string {
   if (typeof value !== 'object' || value === null) return '';
   const text = (value as { text?: unknown }).text;
@@ -221,7 +238,124 @@ export function parseTranscript(raw: string): ChatMessage[] {
   ));
 }
 
+export interface CodebuddyHistoryMergeState {
+  /** Index in conversation.messages where the first externally appended turn starts. */
+  externalStart: number;
+  /** User-message count when the external tail was last synchronized. */
+  externalUsers: number;
+}
+
+function userMessageIndexes(messages: readonly ChatMessage[]): number[] {
+  const indexes: number[] = [];
+  messages.forEach((message, index) => {
+    if (message.role === 'user') indexes.push(index);
+  });
+  return indexes;
+}
+
+function sameMessages(a: readonly ChatMessage[], b: readonly ChatMessage[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i];
+    const right = b[i];
+    if (left === right) continue;
+    if (left.id !== right.id || left.role !== right.role || left.content !== right.content) {
+      return false;
+    }
+    if ((left.contentBlocks?.length ?? 0) !== (right.contentBlocks?.length ?? 0)) return false;
+  }
+  return true;
+}
+
+/**
+ * Merges provider-side turns into a loaded conversation.
+ *
+ * A CodeBuddy in-session scheduled task wakes the native CLI and appends a new user turn plus
+ * its answer to the same JSONL file. The UI loaded that file only once, so the new turns never
+ * appear. Turns this client sends are written by the same CLI as well, so only the tail after
+ * the first unseen user message is taken; the externally owned tail is re-synchronized while it
+ * is still the last thing in the transcript (a long run writes its answer in pieces).
+ */
+export function mergeProviderUpdate(
+  existing: readonly ChatMessage[],
+  incoming: readonly ChatMessage[],
+  state: CodebuddyHistoryMergeState | null,
+): { messages: ChatMessage[]; state: CodebuddyHistoryMergeState | null; changed: boolean } {
+  const existingUsers = userMessageIndexes(existing);
+  const incomingUsers = userMessageIndexes(incoming);
+  let nextState = state;
+
+  if (nextState && existingUsers.length > nextState.externalUsers) {
+    // This client appended its own turn after the external tail; it is normal history now.
+    nextState = null;
+  }
+
+  if (incomingUsers.length > existingUsers.length) {
+    const startIncoming = incomingUsers[existingUsers.length];
+    const startExisting = existing.length;
+    return {
+      messages: [...existing, ...incoming.slice(startIncoming)],
+      state: {
+        externalStart: nextState?.externalStart ?? startExisting,
+        externalUsers: incomingUsers.length,
+      },
+      changed: true,
+    };
+  }
+
+  if (
+    nextState
+    && incomingUsers.length === existingUsers.length
+    && incomingUsers.length === nextState.externalUsers
+  ) {
+    const baseUsers = existingUsers.filter(index => index < nextState.externalStart).length;
+    const startIncoming = incomingUsers[baseUsers];
+    if (startIncoming !== undefined) {
+      const replacement = incoming.slice(startIncoming);
+      if (!sameMessages(existing.slice(nextState.externalStart), replacement)) {
+        return {
+          messages: [...existing.slice(0, nextState.externalStart), ...replacement],
+          state: nextState,
+          changed: true,
+        };
+      }
+    }
+  }
+
+  return { messages: existing as ChatMessage[], state: nextState, changed: false };
+}
+
+function transcriptSignature(files: readonly string[]): string | null {
+  const parts: string[] = [];
+  for (const file of files) {
+    try {
+      const stat = fs.statSync(file);
+      parts.push(`${file}:${stat.mtimeMs}:${stat.size}`);
+    } catch {
+      // A file that vanished cannot contribute; leave it out of the signature.
+    }
+  }
+  return parts.length > 0 ? parts.join('|') : null;
+}
+
+function readTranscriptMessages(files: readonly string[]): ChatMessage[] {
+  const messages: ChatMessage[] = [];
+  for (const file of files) {
+    let raw: string;
+    try {
+      raw = fs.readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    messages.push(...parseTranscript(raw));
+  }
+  return messages;
+}
+
 export class CodebuddyConversationHistoryService implements ProviderConversationHistoryService {
+  private readonly readSignatures = new Map<string, string>();
+  private readonly mergeStates = new Map<string, CodebuddyHistoryMergeState>();
+
   async hydrateConversationHistory(
     conversation: Conversation,
     _vaultPath: string | null,
@@ -230,50 +364,74 @@ export class CodebuddyConversationHistoryService implements ProviderConversation
     if (conversation.messages.length > 0) {
       return;
     }
-    const sessionId = conversation.sessionId;
-    if (!sessionId) {
+    const files = collectTranscriptFiles(conversation);
+    if (files.length === 0) {
       return;
     }
-    const file = findSessionFile(sessionId);
-    if (!file) {
-      return;
+    const signature = transcriptSignature(files);
+    if (signature) {
+      this.readSignatures.set(conversation.id, signature);
     }
-
-    // A conversation can span several provider sessions: when the CLI could not resume, it started
-    // a fresh one and the earlier turns stayed behind in the old file. Codian records only the
-    // latest id, so the ones before it are kept in `providerState.sessionChain`.
-    //
-    // Deliberately no time-based guessing: provider sessions carry no parent link, and two
-    // conversations in the same vault can overlap minute by minute, which would splice one
-    // conversation's history into another.
-    const chain = readSessionChain(conversation);
-    const files: string[] = [];
-    for (const id of chain) {
-      const piece = findSessionFile(id);
-      if (piece) files.push(piece);
-    }
-    if (!files.includes(file)) files.push(file);
-
-    const messages: ChatMessage[] = [];
-    for (const piece of files) {
-      let raw: string;
-      try {
-        raw = fs.readFileSync(piece, 'utf8');
-      } catch {
-        continue;
-      }
-      messages.push(...parseTranscript(raw));
-    }
+    const messages = readTranscriptMessages(files);
     if (messages.length > 0) {
       conversation.messages = messages;
+      this.mergeStates.delete(conversation.id);
     }
   }
 
   /**
-   * Deliberately a no-op: the transcript belongs to the CLI. Deleting a Codian conversation must
-   * not reach into the provider's own storage.
+   * Picks up turns a provider-side writer appended while this conversation stayed loaded (for
+   * example a CodeBuddy in-session scheduled task). The file signature is checked first so a poll
+   * on an unchanged transcript only costs a stat call.
    */
-  async deleteConversationSession(): Promise<void> {}
+  async refreshConversationHistory(
+    conversation: Conversation,
+    _vaultPath: string | null,
+    _pathContext?: ProviderHistoryPathContext,
+  ): Promise<boolean> {
+    if (conversation.messages.length === 0) {
+      // The first load is hydrateConversationHistory's job.
+      return false;
+    }
+    const files = collectTranscriptFiles(conversation);
+    if (files.length === 0) {
+      return false;
+    }
+    const signature = transcriptSignature(files);
+    if (!signature || signature === this.readSignatures.get(conversation.id)) {
+      return false;
+    }
+
+    const incoming = readTranscriptMessages(files);
+    // Record the signature even when nothing merged, so an unrelated record change (title,
+    // usage, snapshot) does not trigger another parse on every poll.
+    this.readSignatures.set(conversation.id, signature);
+
+    const merged = mergeProviderUpdate(
+      conversation.messages,
+      incoming,
+      this.mergeStates.get(conversation.id) ?? null,
+    );
+    if (merged.state) {
+      this.mergeStates.set(conversation.id, merged.state);
+    } else {
+      this.mergeStates.delete(conversation.id);
+    }
+    if (!merged.changed) {
+      return false;
+    }
+    conversation.messages = merged.messages;
+    return true;
+  }
+
+  /**
+   * The transcript itself belongs to the CLI; Codian only drops its own caches so a deleted
+   * conversation id cannot leak a stale refresh signature or merge position.
+   */
+  async deleteConversationSession(conversation: Conversation): Promise<void> {
+    this.readSignatures.delete(conversation.id);
+    this.mergeStates.delete(conversation.id);
+  }
 
   resolveSessionIdForConversation(conversation: Conversation | null): string | null {
     return conversation?.sessionId ?? null;

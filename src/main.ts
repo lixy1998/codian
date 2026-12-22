@@ -1600,6 +1600,10 @@ export default class CodianPlugin extends Plugin {
     return this.conversationRepository.getById(id);
   }
 
+  async refreshConversationFromProvider(id: string): Promise<boolean> {
+    return this.conversationRepository.refreshFromProvider(id);
+  }
+
   getCachedConversation(id: string): Conversation | null {
     return this.conversationRepository.getCachedConversation(id);
   }

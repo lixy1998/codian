@@ -332,3 +332,48 @@ describe('ConversationRepository hydration', () => {
     ]);
   });
 });
+
+describe('ConversationRepository provider refresh', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('refreshes a loaded conversation through the provider history service', async () => {
+    const conversation = createConversation();
+    conversation.messages = [{ id: 'm1', role: 'assistant', content: 'hi', timestamp: 1 }];
+    const { repository } = createRepository(conversation);
+    const refreshConversationHistory = jest.fn().mockResolvedValue(true);
+    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+      hydrateConversationHistory: jest.fn(),
+      refreshConversationHistory,
+    } as any);
+
+    await expect(repository.refreshFromProvider(conversation.id)).resolves.toBe(true);
+    expect(refreshConversationHistory).toHaveBeenCalledTimes(1);
+    expect(refreshConversationHistory.mock.calls[0][0]).toBe(conversation);
+  });
+
+  it('does nothing when the provider has no refresh hook', async () => {
+    const conversation = createConversation();
+    conversation.messages = [{ id: 'm1', role: 'assistant', content: 'hi', timestamp: 1 }];
+    const { repository } = createRepository(conversation);
+    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+      hydrateConversationHistory: jest.fn(),
+    } as any);
+
+    await expect(repository.refreshFromProvider(conversation.id)).resolves.toBe(false);
+  });
+
+  it('does not refresh a conversation that has not loaded messages yet', async () => {
+    const conversation = createConversation();
+    const { repository } = createRepository(conversation);
+    const refreshConversationHistory = jest.fn().mockResolvedValue(true);
+    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+      hydrateConversationHistory: jest.fn(),
+      refreshConversationHistory,
+    } as any);
+
+    await expect(repository.refreshFromProvider(conversation.id)).resolves.toBe(false);
+    expect(refreshConversationHistory).not.toHaveBeenCalled();
+  });
+});

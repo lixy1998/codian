@@ -762,6 +762,36 @@ describe('ConversationController', () => {
     });
   });
 
+  describe('refreshFromProvider', () => {
+    it('renders new turns when the provider reports a change', async () => {
+      const messages: ChatMessage[] = [
+        { id: 'u1', role: 'user', content: 'first', timestamp: 1 },
+        { id: 'u2', role: 'user', content: 'scheduled run', timestamp: 2 },
+      ];
+      deps.state.currentConversationId = 'conv-1';
+      deps.plugin.refreshConversationFromProvider = jest.fn().mockResolvedValue(true);
+      (deps.plugin.getConversationSync as jest.Mock).mockReturnValue({
+        id: 'conv-1',
+        messages,
+      });
+
+      await expect(controller.refreshFromProvider()).resolves.toBe(true);
+
+      expect(deps.state.messages).toEqual(messages);
+      expect(deps.renderer.renderMessages).toHaveBeenCalledWith(messages, expect.any(Function));
+    });
+
+    it('skips refreshing while a turn is streaming', async () => {
+      deps.state.currentConversationId = 'conv-1';
+      deps.state.isStreaming = true;
+      deps.plugin.refreshConversationFromProvider = jest.fn().mockResolvedValue(true);
+
+      await expect(controller.refreshFromProvider()).resolves.toBe(false);
+
+      expect(deps.plugin.refreshConversationFromProvider).not.toHaveBeenCalled();
+    });
+  });
+
   describe('switchTo with currentNote', () => {
     it('should set currentNote when switched conversation has one', async () => {
       const fileContextManager = deps.getFileContextManager()!;

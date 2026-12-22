@@ -584,6 +584,17 @@ export interface ProviderConversationHistoryService {
     vaultPath: string | null,
     pathContext?: ProviderHistoryPathContext,
   ): Promise<void>;
+  /**
+   * Re-reads a transcript another process appended to while this client kept the
+   * conversation loaded (for example a CodeBuddy in-session scheduled task firing in the
+   * same native session) and merges the new turns into `conversation.messages`.
+   * Returns true when the messages changed. Providers without an external writer omit it.
+   */
+  refreshConversationHistory?(
+    conversation: Conversation,
+    vaultPath: string | null,
+    pathContext?: ProviderHistoryPathContext,
+  ): Promise<boolean>;
   deleteConversationSession(
     conversation: Conversation,
     vaultPath: string | null,

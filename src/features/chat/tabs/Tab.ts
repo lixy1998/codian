@@ -82,6 +82,13 @@ type TabProviderSettings = Record<string, unknown> & {
   customContextLimits?: Record<string, number>;
 };
 
+/**
+ * How often an idle, visible tab asks the provider history service whether turns were appended
+ * outside this client (for example a CodeBuddy in-session scheduled task). The check is a single
+ * stat call when the transcript did not change.
+ */
+const EXTERNAL_HISTORY_POLL_MS = 4000;
+
 type TabSettingsContext = TabProviderContext & Pick<TabData, 'session'>;
 
 function getSharedSelectionFocusScopeEls(component: Component): HTMLElement[] {
@@ -1858,6 +1865,17 @@ export function initializeTabControllers(
     },
   });
   tab.controllers.navigationController.initialize();
+
+  // A CodeBuddy in-session scheduled task appends its turn to the same session file without
+  // going through this client's turn stream. Poll the visible tabs so the transcript catches up
+  // while the conversation stays open.
+  const externalRefreshTimer = window.setInterval(() => {
+    if (tab.lifecycleState === 'closing') return;
+    if (tab.dom.contentEl.hasClass('codian-hidden')) return;
+    void tab.controllers.conversationController?.refreshFromProvider?.();
+  }, EXTERNAL_HISTORY_POLL_MS);
+  (externalRefreshTimer as unknown as { unref?: () => void }).unref?.();
+  dom.eventCleanups.push(() => window.clearInterval(externalRefreshTimer));
 }
 
 /**
@@ -2126,6 +2144,8 @@ export function activateTab(tab: TabData): void {
   tab.controllers.canvasSelectionController?.start();
   // Refresh navigation sidebar visibility (dimensions now available after display)
   tab.ui.navigationSidebar?.updateVisibility();
+  // Catch provider-side turns appended while the tab was hidden.
+  void tab.controllers.conversationController?.refreshFromProvider?.();
 }
 
 /**

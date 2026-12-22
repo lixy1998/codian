@@ -360,6 +360,40 @@ export class ConversationController {
     }
   }
 
+  /**
+   * Pulls in turns the provider wrote while this conversation stayed loaded (a CodeBuddy
+   * in-session scheduled task appends to the same session file). Only runs while the tab is
+   * visible and idle so an in-flight stream is never overwritten.
+   */
+  async refreshFromProvider(): Promise<boolean> {
+    const { plugin, state, renderer } = this.deps;
+    if (this.deps.isDisposed?.()) return false;
+    if (this.deps.isVisible && !this.deps.isVisible()) return false;
+    const conversationId = state.currentConversationId;
+    if (
+      !conversationId
+      || state.isStreaming
+      || state.isRewinding
+      || state.isSwitchingConversation
+      || state.isCreatingConversation
+    ) {
+      return false;
+    }
+
+    const changed = await plugin.refreshConversationFromProvider?.(conversationId) ?? false;
+    if (!changed || this.deps.isDisposed?.()) return false;
+    const conversation = plugin.getConversationSync(conversationId);
+    if (!conversation || state.currentConversationId !== conversationId || state.isStreaming) {
+      return false;
+    }
+
+    state.messages = [...conversation.messages];
+    const welcomeEl = renderer.renderMessages(state.messages, () => this.getGreeting());
+    this.deps.setWelcomeEl(welcomeEl);
+    this.updateWelcomeVisibility();
+    return true;
+  }
+
   async rewind(
     userMessageId: string,
     mode: ChatRewindMode = 'code-and-conversation',
